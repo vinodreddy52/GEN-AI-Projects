@@ -13,7 +13,7 @@ export async function POST(req: Request) {
 
     const result = await tryModels(IMAGE_MODELS, (name) =>
       generateText({
-        model: google(name),
+        model: google(name), 
         prompt,
         providerOptions: { google: { responseModalities: ["TEXT", "IMAGE"] } },
         maxRetries: 0,
