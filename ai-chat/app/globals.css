@@ -28,3 +28,6 @@ body {
 iframe#nl-badge-frame {
   display: none !important;
 }
+.nl-badge {
+  display: none !important;
+}
