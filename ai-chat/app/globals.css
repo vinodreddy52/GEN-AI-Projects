@@ -24,3 +24,7 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+iframe#nl-badge-frame {
+  display: none !important;
+}
