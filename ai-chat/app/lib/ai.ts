@@ -1,42 +1,52 @@
 export const TEXT_MODELS = [
   "gemini-3.8-flash",
-  // Add 1-2 more names from the textModels list at /api/models, for example a flash-lite one.
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
 ];
 
 export const IMAGE_MODELS = [
-  "the-exact-name-from-imageModels", // replace this
+  "gemini-3.1-flash-image",
+  "gemini-3.1-flash-lite-image",
+  "gemini-3-pro-image",
 ];
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export function isTemporaryModelError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /high demand|overloaded|temporarily unavailable|service unavailable|resource[\s_-]*exhausted|\b429\b|\b503\b|rate.?limit/i.test(
+    message
+  );
+}
 
-// Tries each model in order. Only "busy" errors (503) are retried on the same model.
-// Timeouts and permanent errors move straight to the next model.
+export function isModelTimeout(err: unknown): boolean {
+  if (err instanceof Error && err.name === "TimeoutError") {
+    return true;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return /timed?\s*out|timeout|deadline/i.test(message);
+}
+
+// Falls through to another model when the provider is busy, slow, or unavailable.
 export async function tryModels<T>(
-  names: string[],
+  names: readonly string[],
   run: (name: string) => Promise<T>
 ): Promise<T> {
-  let lastErr: unknown = new Error("No models configured.");
+  if (names.length === 0) {
+    throw new Error("No models configured.");
+  }
 
+  let lastErr: unknown;
   for (const name of names) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const start = Date.now();
-        const result = await run(name);
-        console.log(`${name} replied in ${Date.now() - start}ms`);
-        return result;
-      } catch (err) {
-        lastErr = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error(`${name} attempt ${attempt} failed:`, msg);
-
-        const busy = /high demand|overloaded|unavailable|503/i.test(msg);
-        if (busy && attempt < 2) {
-          await sleep(3000);
-          continue;
-        }
-        break; // timeout or permanent error: go to the next model
-      }
+    try {
+      const start = Date.now();
+      const result = await run(name);
+      console.log(`${name} replied in ${Date.now() - start}ms`);
+      return result;
+    } catch (err) {
+      lastErr = err;
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`${name} failed:`, message);
     }
   }
-  throw lastErr;
+
+  throw lastErr ?? new Error("All configured models failed.");
 }

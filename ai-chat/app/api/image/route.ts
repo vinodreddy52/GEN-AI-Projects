@@ -1,6 +1,11 @@
 import { google } from "@ai-sdk/google";
 import { generateText } from "ai";
-import { IMAGE_MODELS, tryModels } from "../../lib/ai";
+import {
+  IMAGE_MODELS,
+  isModelTimeout,
+  isTemporaryModelError,
+  tryModels,
+} from "../../lib/ai";
 
 export const maxDuration = 90;
 
@@ -17,7 +22,7 @@ export async function POST(req: Request) {
         prompt,
         providerOptions: { google: { responseModalities: ["TEXT", "IMAGE"] } },
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(60_000),
+        abortSignal: AbortSignal.timeout(25_000),
       })
     );
 
@@ -35,7 +40,21 @@ export async function POST(req: Request) {
     return Response.json({ text: result.text, images });
   } catch (err) {
     console.error("image error:", err);
+    if (isTemporaryModelError(err)) {
+      return Response.json(
+        { error: "Image generation is busy right now. Please try again shortly." },
+        { status: 503 }
+      );
+    }
+
+    if (isModelTimeout(err)) {
+      return Response.json(
+        { error: "Image generation took too long across the available models. Please try again shortly." },
+        { status: 504 }
+      );
+    }
+
     const message = err instanceof Error ? err.message : "Unknown error";
-    return Response.json({ error: message }, { status: 500 });
+    return Response.json({ error: message }, { status: 502 });
   }
 }

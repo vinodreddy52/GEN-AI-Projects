@@ -18,9 +18,9 @@ export const projects: Project[] = [
   {
     title: "AI Resume-Job Matcher",
     description:
-      "Paste a resume and a job description to get a match score, skill gaps and suggestions, with output validated by Zod.",
+      "Compare a resume with a job description, find skill gaps, and generate truthful, role-tailored resume bullets.",
     href: "/analyze",
-    tags: ["Structured Output", "Zod", "JSON"],
+    tags: ["Structured Output", "Skill Matching", "Tailored Bullets"],
     status: "live",
   },
   {

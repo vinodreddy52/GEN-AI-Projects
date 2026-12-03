@@ -1,6 +1,11 @@
 import { google } from "@ai-sdk/google";
 import { generateText } from "ai";
-import { TEXT_MODELS, tryModels } from "../../lib/ai";
+import {
+  isModelTimeout,
+  isTemporaryModelError,
+  TEXT_MODELS,
+  tryModels,
+} from "../../lib/ai";
 
 export const maxDuration = 90;
 
@@ -29,19 +34,28 @@ export async function POST(req: Request) {
           "You are a helpful assistant for frontend developers. Keep answers clear and concise.",
         messages: modelMessages,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(25_000),
+        abortSignal: AbortSignal.timeout(20_000),
       })
     );
 
     return Response.json({ text });
   } catch (err) {
     console.error("chat error:", err);
-    const message =
-      err instanceof Error && err.name === "TimeoutError"
-        ? "The model took too long to respond. Google may be busy, so try again in a minute."
-        : err instanceof Error
-        ? err.message
-        : "Unknown error";
-    return Response.json({ error: message }, { status: 500 });
+    if (isTemporaryModelError(err)) {
+      return Response.json(
+        { error: "Google's AI service is busy right now. Please try again shortly." },
+        { status: 503 }
+      );
+    }
+
+    if (isModelTimeout(err)) {
+      return Response.json(
+        { error: "All text models took too long to respond. Please try again shortly." },
+        { status: 504 }
+      );
+    }
+
+    const message = err instanceof Error ? err.message : "Unknown error";
+    return Response.json({ error: message }, { status: 502 });
   }
 }
